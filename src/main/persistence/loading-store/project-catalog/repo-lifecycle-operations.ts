@@ -64,6 +64,7 @@ type RepoLifecycleOperationsRuntime = Pick<
   | 'repoUpdateOperations'
   | 'state'
   | 'orcadTerminalRestoreHints'
+  | 'settingsChangeListeners'
 >
 
 const repoLifecycleOperationsContext = Symbol('RepoLifecycleOperations')
@@ -83,8 +84,13 @@ export class RepoLifecycleOperations {
     bumpLocalWorktreeScanGeneration(repo.id)
     getRepoOrderOperations(this).addRepo(repo)
     const context = this[repoLifecycleOperationsContext]
-    if (applyNewWindowsDriveProjectDefault(context.runtime.state, repo)) {
-      scheduleSave(context.scheduling, ['projects'])
+    const notice = applyNewWindowsDriveProjectDefault(context.runtime.state, repo)
+    if (notice) {
+      scheduleSave(context.scheduling, ['projects', 'settings'])
+      // Every add path lands here (clone, create, CLI, mobile); the desktop shows the notice once.
+      for (const listener of context.runtime.settingsChangeListeners) {
+        listener(notice, context.runtime.state.settings)
+      }
     }
   }
 
